@@ -52,8 +52,13 @@ def format_size(size):
         size /= 1024
 
 
-def scan_folder(root):
-    """Walk root with os.scandir and return a list of file records."""
+def scan_folder(root, exclude=()):
+    """Walk root with os.scandir and return a list of file records.
+
+    Folders whose name matches SKIP_DIRS or any name in exclude
+    (case-insensitive) are not entered.
+    """
+    skip = SKIP_DIRS | {name.lower() for name in exclude}
     records = []
     stack = [root]
     while stack:
@@ -63,7 +68,7 @@ def scan_folder(root):
                 for entry in entries:
                     try:
                         if entry.is_dir(follow_symlinks=False):
-                            if entry.name.lower() not in SKIP_DIRS:
+                            if entry.name.lower() not in skip:
                                 stack.append(entry.path)
                         elif entry.is_file(follow_symlinks=False):
                             stat = entry.stat(follow_symlinks=False)
@@ -80,20 +85,28 @@ def scan_folder(root):
     return records
 
 
-def load_index(root, rebuild):
+def load_index(root, rebuild, exclude=()):
     """Return cached records for root, rescanning when needed."""
     if not rebuild and os.path.isfile(CACHE_FILE):
         try:
             with open(CACHE_FILE, "r", encoding="utf-8") as handle:
                 cache = json.load(handle)
-            if os.path.normcase(cache.get("root", "")) == os.path.normcase(root):
-                return cache.get("files", []), True
+            same_root = os.path.normcase(cache.get("root", "")) == os.path.normcase(root)
+            same_exclude = cache.get("exclude", []) == sorted(
+                name.lower() for name in exclude)
+            if same_root and same_exclude:
+                # Drop entries for files deleted since the cache was built.
+                files = [r for r in cache.get("files", [])
+                         if os.path.isfile(r.get("path", ""))]
+                return files, True
         except (OSError, ValueError):
             pass
-    records = scan_folder(root)
+    records = scan_folder(root, exclude)
     try:
         with open(CACHE_FILE, "w", encoding="utf-8") as handle:
-            json.dump({"root": root, "files": records}, handle, ensure_ascii=False)
+            json.dump({"root": root,
+                       "exclude": sorted(name.lower() for name in exclude),
+                       "files": records}, handle, ensure_ascii=False)
     except OSError as error:
         print(f"Warning: could not write index cache: {error}", file=sys.stderr)
     return records, False
@@ -136,6 +149,9 @@ def main(argv=None):
     parser.add_argument("--ext", help="only match this extension, e.g. .pdf")
     parser.add_argument("--min-size", type=parse_size, help="minimum size, e.g. 10KB")
     parser.add_argument("--max-size", type=parse_size, help="maximum size, e.g. 5MB")
+    parser.add_argument("--exclude", action="append", default=[], metavar="NAME",
+                        help="skip folders with this name (repeatable), "
+                             "e.g. --exclude node_modules --exclude dist")
     parser.add_argument("--rebuild-index", action="store_true",
                         help="ignore the cache and rescan the folder")
     parser.add_argument("--limit", type=int, default=50,
@@ -161,7 +177,7 @@ def main(argv=None):
         if not ext.startswith("."):
             ext = "." + ext
 
-    records, from_cache = load_index(root, args.rebuild_index)
+    records, from_cache = load_index(root, args.rebuild_index, args.exclude)
     keyword = args.keyword.lower()
     matches = []
     for record in records:

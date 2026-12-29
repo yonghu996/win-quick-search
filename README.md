@@ -17,6 +17,7 @@ It only uses the Python standard library, so there is nothing to install besides
 - Index cache saved as JSON (`.win-quick-search-index.json`) so repeated searches in the same folder are faster
 - Skips common Windows system folders such as `Windows`, `Program Files`, `$Recycle.Bin`, and `System Volume Information`
 - `--limit` to cap how many results are printed
+- `--exclude NAME` (repeatable) to skip folders by name, e.g. `node_modules`
 
 ## Usage
 
@@ -58,6 +59,12 @@ Files between 10 KB and 5 MB:
 python main.py D:\projects notes --min-size 10KB --max-size 5MB
 ```
 
+Skip folders you never want searched (repeat `--exclude` for each one):
+
+```bat
+python main.py D:\projects report --exclude node_modules --exclude dist
+```
+
 Rebuild the index cache (do this after adding or moving many files):
 
 ```bat
@@ -82,10 +89,11 @@ C:\Users\yourname\Documents\work\quarterly-report.pdf  248.3 KB  2026-12-20 14:3
 | `--max-size` | Maximum file size, e.g. `1024`, `10KB`, `5MB` |
 | `--rebuild-index` | Ignore the cache and rescan the folder |
 | `--limit` | Maximum number of results to print (default: 50) |
+| `--exclude NAME` | Skip folders with this name; repeatable |
 
 ## How the cache works
 
-On the first search, the tool walks the folder and saves a list of files (path, size, modified time) to `.win-quick-search-index.json` in the current directory. Later searches of the same folder read that file instead of walking the disk again. If you search a different folder, the cache is rebuilt for that folder. File contents are read fresh on every `--content` search; only the file list is cached.
+On the first search, the tool walks the folder and saves a list of files (path, size, modified time) to `.win-quick-search-index.json` in the current directory. Later searches of the same folder read that file instead of walking the disk again. If you search a different folder, or change the `--exclude` list, the cache is rebuilt. Entries for files that no longer exist are dropped when the cache is loaded. File contents are read fresh on every `--content` search; only the file list is cached.
 
 ## Limitations
 

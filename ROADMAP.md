@@ -20,8 +20,8 @@ How I check it: create a test folder with nested subfolders and files of known n
 Problem: the cache goes stale as soon as files change, and the only fix today is a full rescan. Some folders (build output, `node_modules`, game installs) also waste scan time and I cannot exclude my own choices. Content search also re-reads every text file each time.
 
 - [ ] Compare folder modified times against the cache and only rescan folders that changed
-- [ ] Drop cache entries for files that no longer exist
-- [ ] `--exclude` option to skip folders by name, repeatable
+- [x] Drop cache entries for files that no longer exist
+- [x] `--exclude` option to skip folders by name, repeatable
 - [ ] Optional config file so excludes do not have to be typed every time
 - [ ] Only re-read files for content search when their modified time changed since the last content search
 
